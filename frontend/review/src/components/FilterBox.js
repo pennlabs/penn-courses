@@ -106,15 +106,19 @@ const ClearFilterButton = styled.button`
   align-items: center;
   cursor: pointer;
   color: ${({ theme }) => theme.color.text.secondary};
-  opacity: 0.35;
+  font-family: ${({ theme }) => theme.font.family.sans};
+  font-size: 13px;
+  font-weight: ${({ theme }) => theme.font.weight.light};
+  background: ${({ theme }) => theme.color.surface.subtle};
+  padding: 3px 11px;
+  border-radius: 10px;
   ${interactiveTransition}
 
   ${hoverState(css`
-    opacity: 0.8;
+    background: ${({ theme }) => theme.color.surface.hover};
   `)}
 
   &:focus-visible {
-    opacity: 0.8;
     outline: 2px solid ${({ theme }) => theme.color.border.default};
     outline-offset: 2px;
     border-radius: 50%;
@@ -129,7 +133,7 @@ const FilterDropdown = ({ title, renderContent, active, onReset }) => {
       <FilterDropdownContainer onMouseDown={() => setIsOpen(!isOpen)}>
         <p>{title}</p>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "30px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           {active && (
             <ClearFilterButton
               type="button"
@@ -138,7 +142,8 @@ const FilterDropdown = ({ title, renderContent, active, onReset }) => {
               onMouseDown={e => e.stopPropagation()}
               onClick={onReset}
             >
-              <HiMiniXCircle size={22} />
+              {/* <HiMiniXCircle size={22} /> */}
+              <span>Clear</span>
             </ClearFilterButton>
           )}
           <DownArrow $isOpen={isOpen}>
