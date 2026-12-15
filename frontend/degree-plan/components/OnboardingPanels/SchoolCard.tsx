@@ -20,10 +20,11 @@ import {
 } from "./onboardingStyles";
 import DegreeSteps from "./DegreeSteps";
 
-const Card = styled.div`
-  border: 1px solid ${color.border};
+const Card = styled.div<{ $invalid?: boolean }>`
+  border: 1.5px solid ${({ $invalid }) => ($invalid ? "var(--error-color)" : color.border)};
   border-radius: 12px;
-  background: #ffffff;
+  background: ${({ $invalid }) => ($invalid ? "#FDF6F6" : "#ffffff")};
+  box-shadow: ${({ $invalid }) => ($invalid ? "0 0 0 3px rgba(169, 68, 66, 0.15)" : "none")};
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -107,13 +108,16 @@ type SchoolCardProps = {
   isLoadingMajors: boolean;
   isLoadingMinors: boolean;
   startYear: number | null;
+  majorInvalid?: boolean;
+  concentrationInvalid?: boolean;
+  allowedMajors?: string[];
   onChange: (changes: Partial<SchoolSelection>) => void;
   onRemove: () => void;
 };
 
 // One school the student is enrolled in, with its primary and additional majors and its minors.
 export default function SchoolCard({
-  selection: { school, primary, additional, minors: chosenMinors = [] },
+  selection: { school, primary, additional, minors: chosenMinors = [], presetMajor },
   degrees,
   standaloneMajors,
   minors,
@@ -121,6 +125,9 @@ export default function SchoolCard({
   isLoadingMajors,
   isLoadingMinors,
   startYear,
+  majorInvalid = false,
+  concentrationInvalid = false,
+  allowedMajors,
   onChange,
   onRemove,
 }: SchoolCardProps) {
@@ -141,7 +148,7 @@ export default function SchoolCard({
     });
 
   return (
-    <Card>
+    <Card $invalid={majorInvalid || concentrationInvalid}>
       <CardHeader>
         <SchoolName>{school.label}</SchoolName>
         <RemoveButton type="button" aria-label={`Remove ${school.label}`} onClick={onRemove}>
@@ -157,6 +164,10 @@ export default function SchoolCard({
           startYear={startYear}
           isLoading={isLoadingDegrees}
           required
+          presetMajor={primary ? null : presetMajor}
+          allowedMajors={allowedMajors}
+          majorInvalid={majorInvalid}
+          concentrationInvalid={concentrationInvalid}
           onChange={(row) =>
             onChange({
               primary: row

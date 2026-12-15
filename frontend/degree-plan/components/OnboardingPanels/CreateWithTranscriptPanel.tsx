@@ -48,7 +48,7 @@ import DualProgramField, {
 } from "./DualProgramField";
 import YearFields, { YearOption, yearOption, yearsInOrder } from "./YearFields";
 import { useDualProgramChoice } from "@/hooks/useDualProgramChoice";
-import { degreeSpan } from "@/utils/coordinatedProgram";
+import { addRequiredDegrees, degreeSpan } from "@/utils/coordinatedProgram";
 
 type WelcomeLayoutProps = {
   inputtedStartingYear: YearOption | null;
@@ -110,18 +110,18 @@ export default function CreateWithTranscriptPanel({
   const { data: dualPrograms, isLoading: isLoadingDualPrograms } = useSWR<
     DualProgram[]
   >(`/api/degree/dual-programs`);
-  const { code: dualProgramCode, onChange: onDualProgram, matches } = useDualProgramChoice(
-    dualPrograms,
-    selections,
+  const { code: dualProgramCode, onChange: onDualProgram } = useDualProgramChoice(
     inputtedDualProgram
   );
   const dualProgram = dualPrograms?.find(
     (program) => program.code === dualProgramCode
   );
-  const listedPrograms =
-    dualProgram && !matches.some((program) => program.code === dualProgram.code)
-      ? [dualProgram, ...matches]
-      : matches;
+  useEffect(() => {
+    if (!dualProgram) return;
+    setSelections((current) =>
+      addRequiredDegrees(dualProgram, current, degrees, startingYear?.value ?? null)
+    );
+  }, [dualProgram, degrees, startingYear]);
   const graduationTouched = useRef(false);
   useEffect(() => {
     if (!startingYear || graduationTouched.current) return;
@@ -341,7 +341,7 @@ export default function CreateWithTranscriptPanel({
 
               <Section>
                 <DualProgramField
-                  programs={listedPrograms}
+                  programs={dualPrograms}
                   isLoading={isLoadingDualPrograms}
                   value={dualProgram}
                   onChange={onDualProgram}
@@ -368,6 +368,7 @@ export default function CreateWithTranscriptPanel({
                   isLoadingMajors={isLoadingMajors}
                   isLoadingMinors={isLoadingMinors}
                   startYear={startingYear?.value ?? null}
+                  dualProgram={dualProgram}
                 />
               </Section>
             </Body>

@@ -134,6 +134,7 @@ def _load() -> list[str]:
     stale_variants = sorted(
         ProgramVariant.objects.exclude(code__in=VARIANTS).values_list("code", flat=True)
     )
+    huntsman.ensure_degrees()
     DualProgram.objects.filter(code__in=stale_programs).delete()
     ProgramVariant.objects.filter(code__in=stale_variants).delete()
     if stale_variants:

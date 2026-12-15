@@ -217,6 +217,8 @@ export type SchoolSelection = {
   primary: DegreeOption | null;
   additional: MajorOptionItem[];
   minors?: MinorOptionItem[];
+  // A major a coordinated program requires before its concentration is chosen.
+  presetMajor?: string;
 };
 
 // What a transcript says about one program: a school and the majors and minors listed under it,

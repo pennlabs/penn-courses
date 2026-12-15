@@ -561,9 +561,14 @@ def get_priority_rule(rules, full_code, belongs_cache, is_transfer=False):
     """
 
     def rank(rule):
+        # A CIS course that is also on an area list fits CIS Electives and the technical
+        # electives. Those two do not share, and the larger credit bucket would otherwise win
+        # the tie, so the course could never sit on CIS Electives as well as its area list.
+        cis_elective = full_code.startswith("CIS-") and rule.title == "CIS Elective"
         return (
             scarcity(rule),
-            full_code not in rule.q,
+            full_code not in (rule.q or ""),
+            0 if cis_elective else 1,
             -(rule.credits or rule.num or 0),
             rule.id,
         )

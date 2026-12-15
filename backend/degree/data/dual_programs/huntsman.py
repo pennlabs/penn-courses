@@ -47,6 +47,8 @@ LANGUAGE_NAMES = {
     "spanish": "SPAN",
 }
 
+LANGUAGE_LABELS = {code: name.title() for name, code in LANGUAGE_NAMES.items()}
+
 
 def language_department(concentration: str | None, concentration_name: str | None) -> str | None:
     """The target-language department a Huntsman concentration names, or None."""
@@ -111,6 +113,38 @@ VARIANTS = {
         SUPPRESSED,
     ),
 }
+
+def ensure_degrees() -> None:
+    """
+    Path has no International Studies audit, so the major the Huntsman side requires is
+    missing from a registrar dump. One College degree per catalog year, plus a concentration
+    for each target language, is enough for the picker. The variant supplies the rules.
+    """
+    from degree.models import Degree
+
+    years = Degree.objects.filter(program="AU_BA").values_list("year", flat=True).distinct()
+    for year in years:
+        credits = (
+            Degree.objects.filter(program="AU_BA", year=year)
+            .exclude(major="INST")
+            .values_list("credits", flat=True)
+            .first()
+        )
+        rows = [("", None)] + [(code, name) for code, name in sorted(LANGUAGE_LABELS.items())]
+        for concentration, concentration_name in rows:
+            Degree.objects.update_or_create(
+                program="AU_BA",
+                degree="BA",
+                major="INST",
+                concentration=concentration,
+                year=year,
+                defaults={
+                    "major_name": "International Studies",
+                    "concentration_name": concentration_name,
+                    "credits": credits,
+                },
+            )
+
 
 ATTRIBUTE_CODES = {"UNIS", "WUIS"}
 

@@ -49,7 +49,7 @@ import DualProgramField, {
   programSides,
 } from "./DualProgramField";
 import { useDualProgramChoice } from "@/hooks/useDualProgramChoice";
-import { degreeSpan } from "@/utils/coordinatedProgram";
+import { addRequiredDegrees, degreeSpan } from "@/utils/coordinatedProgram";
 import YearFields, { YearOption, yearOption, yearsInOrder } from "./YearFields";
 
 const CloseButton = styled.button`
@@ -400,18 +400,18 @@ function EditProgramsForm({
   const [graduationYear, setGraduationYear] = useState<YearOption | null>(
     yearOption(initial.years.graduation)
   );
-  const { code: dualProgramCode, onChange: onDualProgram, matches } = useDualProgramChoice(
-    dualPrograms,
-    selections,
+  const { code: dualProgramCode, onChange: onDualProgram } = useDualProgramChoice(
     plan.dual_program?.code ?? null
   );
   const dualProgram =
     dualPrograms?.find((program) => program.code === dualProgramCode) ??
     (plan.dual_program?.code === dualProgramCode ? plan.dual_program ?? undefined : undefined);
-  const listedPrograms =
-    dualProgram && !matches.some((program) => program.code === dualProgram.code)
-      ? [dualProgram, ...matches]
-      : matches;
+  useEffect(() => {
+    if (!dualProgram) return;
+    setSelections((current) =>
+      addRequiredDegrees(dualProgram, current, degrees, startingYear?.value ?? null)
+    );
+  }, [dualProgram, degrees, startingYear]);
   const graduationTouched = useRef(false);
   useEffect(() => {
     if (initial.semesterKeys || !startingYear || graduationTouched.current) return;
@@ -641,7 +641,7 @@ function EditProgramsForm({
 
               <Section>
                 <DualProgramField
-                  programs={listedPrograms}
+                  programs={dualPrograms}
                   isLoading={isLoadingDualPrograms}
                   value={dualProgram}
                   onChange={onDualProgram}
@@ -663,6 +663,7 @@ function EditProgramsForm({
                   isLoadingMajors={isLoadingMajors}
                   isLoadingMinors={isLoadingMinors}
                   startYear={startingYear?.value ?? null}
+                  dualProgram={dualProgram}
                 />
               </Section>
 

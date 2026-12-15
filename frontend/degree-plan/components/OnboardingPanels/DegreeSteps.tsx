@@ -1,3 +1,4 @@
+import styled from "@emotion/styled";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Select from "react-select";
 import {
@@ -10,7 +11,13 @@ import {
   rowKey,
   yearChoices,
 } from "@/utils/degreeChoice";
-import { Field, FieldLabel, Required, selectStyles } from "./onboardingStyles";
+import { Field, FieldLabel, Required, selectStyles, selectStylesFor } from "./onboardingStyles";
+
+const RequiredHint = styled.p`
+  margin: 0;
+  font-size: 13px;
+  color: var(--error-color);
+`;
 
 type Option = { value: string; label: string };
 
@@ -25,6 +32,10 @@ export default function DegreeSteps({
   startYear,
   isLoading,
   required = false,
+  presetMajor = null,
+  allowedMajors,
+  majorInvalid = false,
+  concentrationInvalid = false,
   onChange,
 }: {
   id: string;
@@ -33,14 +44,26 @@ export default function DegreeSteps({
   startYear: number | null;
   isLoading: boolean;
   required?: boolean;
+  presetMajor?: string | null;
+  allowedMajors?: string[];
+  majorInvalid?: boolean;
+  concentrationInvalid?: boolean;
   onChange: (row: CatalogRow | null) => void;
 }) {
   // undefined follows the saved row. A string or null is a choice the parent has not stored yet.
   const [pendingMajor, setPendingMajor] = useState<string | null | undefined>(undefined);
   const [pendingConcentration, setPendingConcentration] = useState<string | undefined>(undefined);
-  const major = pendingMajor !== undefined ? pendingMajor : value ? rowKey(value) : null;
+  const major =
+    pendingMajor !== undefined ? pendingMajor : value ? rowKey(value) : presetMajor ?? null;
 
-  const majors = useMemo(() => majorChoices(rows), [rows]);
+  const choiceRows = useMemo(() => {
+    if (!allowedMajors?.length) return rows;
+    const matched = rows.filter(
+      (row) => allowedMajors.includes(row.major) || (value != null && row.major === value.major)
+    );
+    return matched.length ? matched : rows;
+  }, [rows, allowedMajors, value]);
+  const majors = useMemo(() => majorChoices(choiceRows), [choiceRows]);
   const concentrations = useMemo(
     () => (major ? concentrationChoices(rows, major) : []),
     [rows, major]
@@ -67,7 +90,10 @@ export default function DegreeSteps({
 
   const emitted = useRef<number | null | undefined>(undefined);
   useEffect(() => {
-    const next = resolved?.id ?? null;
+    // A saved degree stays put until the catalog can name a row. Emitting null while the
+    // list is still loading wiped majors that were already on the plan.
+    if (!resolved) return;
+    const next = resolved.id;
     const current = value?.id ?? null;
     if (next === current) {
       emitted.current = next;
@@ -111,14 +137,19 @@ export default function DegreeSteps({
           }}
           isClearable
           placeholder="Choose a major"
-          styles={selectStyles}
+          styles={selectStylesFor(majorInvalid)}
+          aria-invalid={majorInvalid || undefined}
           isLoading={isLoading}
           {...menu}
         />
+        {majorInvalid && <RequiredHint>Required</RequiredHint>}
       </Field>
       {concentrations.length > 1 && (
         <Field>
-          <FieldLabel htmlFor={`${id}-concentration`}>Concentration</FieldLabel>
+          <FieldLabel htmlFor={`${id}-concentration`}>
+            Concentration
+            {concentrationInvalid && <Required />}
+          </FieldLabel>
           <Select
             inputId={`${id}-concentration`}
             options={concentrationOptions}
@@ -130,9 +161,11 @@ export default function DegreeSteps({
             }
             isClearable
             placeholder="Choose a concentration"
-            styles={selectStyles}
+            styles={selectStylesFor(concentrationInvalid)}
+            aria-invalid={concentrationInvalid || undefined}
             {...menu}
           />
+          {concentrationInvalid && <RequiredHint>Required</RequiredHint>}
         </Field>
       )}
       {years.length > 1 && resolved && (

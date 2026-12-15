@@ -41,6 +41,20 @@ export const Optional = () => (
   <span style={{ fontWeight: 400, color: color.subtle }}> (optional)</span>
 );
 
+export const selectStylesFor = (invalid: boolean): StylesConfig<any, boolean> =>
+  invalid
+    ? {
+        ...selectStyles,
+        control: (provided, state) => ({
+          ...selectStyles.control!(provided, state),
+          borderColor: color.required,
+          backgroundColor: "#FDF6F6",
+          boxShadow: state.isFocused ? "0 0 0 3px rgba(169, 68, 66, 0.25)" : "none",
+          "&:hover": { borderColor: color.required },
+        }),
+      }
+    : selectStyles;
+
 export const selectStyles: StylesConfig<any, boolean> = {
   control: (provided, state) => ({
     ...provided,

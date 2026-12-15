@@ -152,10 +152,12 @@ class DoubleCountingTest(TestCase):
     def test_double_counts_across_area_lists(self):
         selected, unselected, legal = self.allocate("CIS-5550", self.networking)
 
-        # Both area lists double count with each other, and exactly one of the (mutually
-        # exclusive) electives is picked
+        # Both area lists double count with each other. A CIS course takes CIS Electives,
+        # not the larger technical-elective bucket, so it can sit on both.
         self.assertIn(self.networking, selected)
         self.assertIn(self.databases, selected)
+        self.assertIn(self.cis_elective, selected)
+        self.assertNotIn(self.tech_elective, selected)
         self.assertEqual(1, len(selected & set(self.electives)))
         self.assertEqual(set(self.electives) - selected, unselected)
         self.assertTrue(legal)
@@ -163,9 +165,11 @@ class DoubleCountingTest(TestCase):
     def test_double_counts_without_a_chosen_rule(self):
         selected, _, legal = self.allocate("CIS-5050")
 
-        # CIS-5050 is only in the networking area list, so the databases rule isn't selected
+        # CIS-5050 is only in the networking area list, so the databases rule isn't selected.
+        # It still takes the CIS elective rather than the technical elective.
         self.assertIn(self.networking, selected)
         self.assertNotIn(self.databases, selected)
+        self.assertIn(self.cis_elective, selected)
         self.assertEqual(1, len(selected & set(self.electives)))
         self.assertTrue(legal)
 

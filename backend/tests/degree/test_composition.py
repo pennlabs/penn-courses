@@ -206,9 +206,71 @@ class DualPatternTest(TestCase):
         )
         # M&T's quantitative skills offer Probability for STAT-4300 alongside the fixture's own
         # statistics rule; either may take it.
-        self.assertIn("Probability", titles)
-        self.assertTrue({rule.title for rule in selected} & {"Probability", "Statistics"})
+        self.assertIn("Engineering Probability", titles)
+        self.assertTrue({rule.title for rule in selected} & {"Engineering Probability", "Statistics"})
         self.assertTrue(legal)
+
+    def test_mgmt_2370_counts_for_breadth_and_the_program(self):
+        cis = Degree.objects.create(program="EU_BSE", degree="BSE", major="CIS", year=2026)
+        wharton = Degree.objects.create(program="WU_BS", degree="BS", major="WH", year=2026)
+        plan = self.plan_with("mt-2370", "MT", cis, wharton)
+        plan_rules = map_rules_and_degrees(plan)
+        selected, _, legal = allocate_rules(
+            "MGMT-2370",
+            plan_rules.rules_per_component,
+            plan_rules.rule_to_component,
+            plan_rules.double_counts,
+            satisfied_rules=set(),
+        )
+        self.assertEqual({rule.title for rule in selected}, {"Management of Technology"})
+        self.assertTrue(legal)
+
+    def test_ap_french_counts_as_foreign_language(self):
+        cis = Degree.objects.create(program="EU_BSE", degree="BSE", major="CIS", year=2026)
+        wharton = Degree.objects.create(program="WU_BS", degree="BS", major="WH", year=2026)
+        plan = self.plan_with("mt-fren", "MT", cis, wharton)
+        course("FREN-1000", ["WUHM", "WUCN"])
+        plan_rules = map_rules_and_degrees(plan)
+        selected, _, legal = allocate_rules(
+            "FREN-1000",
+            plan_rules.rules_per_component,
+            plan_rules.rule_to_component,
+            plan_rules.double_counts,
+            satisfied_rules=set(),
+        )
+        titles = {rule.title for rule in selected}
+        self.assertIn("Foreign Language Proficiency", titles)
+        self.assertNotIn("Humanities/Social Science Requirements", titles)
+        self.assertTrue(legal)
+
+    def test_cross_cultural_requires_one_non_us_course(self):
+        cis = Degree.objects.create(program="EU_BSE", degree="BSE", major="CIS", year=2026)
+        wharton = Degree.objects.create(program="WU_BS", degree="BS", major="WH", year=2026)
+        plan = self.plan_with("mt-cc", "MT", cis, wharton)
+        course("HIST-1000", ["WUCU"])
+        course("HIST-2000", ["WUCN"])
+        plan_rules = map_rules_and_degrees(plan)
+
+        us_only, _, _ = allocate_rules(
+            "HIST-1000",
+            plan_rules.rules_per_component,
+            plan_rules.rule_to_component,
+            plan_rules.double_counts,
+            satisfied_rules=set(),
+        )
+        self.assertEqual({rule.title for rule in us_only}, {"Cross-Cultural Requirement"})
+
+        non_us, _, _ = allocate_rules(
+            "HIST-2000",
+            plan_rules.rules_per_component,
+            plan_rules.rule_to_component,
+            plan_rules.double_counts,
+            satisfied_rules=set(),
+        )
+        self.assertEqual(
+            {rule.title for rule in non_us},
+            {"Student must take at least one Non-U.S. Cross-Cultural Course"},
+        )
 
     def test_three_degrees_keep_two_claims(self):
         from degree.utils.degree_logic import GraduateSharing

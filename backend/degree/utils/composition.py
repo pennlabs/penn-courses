@@ -281,7 +281,8 @@ def _with_variant(component: Component, variant) -> Component:
         return component
     rules, _, extra = apply_variant(component.rules, variant)
     component = replace(component, rules=rules, extra_rules=extra)
-    return _restrict_huntsman_language(component, variant)
+    component = _restrict_huntsman_language(component, variant)
+    return _restrict_mt_concentration(component, variant)
 
 
 def _restrict_huntsman_language(component: Component, variant) -> Component:
@@ -300,6 +301,46 @@ def _restrict_huntsman_language(component: Component, variant) -> Component:
         rule for rule in component.rules if not is_other_language(rule.title, rule.q, department)
     ]
     return replace(component, rules=rules)
+
+
+def _restrict_mt_concentration(component: Component, variant) -> Component:
+    """Keep the 4 CU concentration and the 3 CU breadth for the Wharton major that was declared."""
+    if variant.code != "WH_MT" or component.owner_id is None:
+        return component
+    from degree.data.dual_programs.mt import concentration_department
+
+    degree = Degree.objects.filter(id=component.owner_id).first()
+    department = concentration_department(degree.major) if degree is not None else None
+    if department is None:
+        return replace(
+            component,
+            rules=[
+                rule
+                for rule in component.rules
+                if not rule.title.startswith("Concentration (")
+                and not rule.title.startswith("Business Breadth outside ")
+            ],
+        )
+    return replace(
+        component,
+        rules=[
+            rule
+            for rule in component.rules
+            if rule.title
+            not in {
+                "Concentration Undeclared",
+                "Business Breadth requirements are under development",
+            }
+            and not (
+                rule.title.startswith("Concentration (")
+                and rule.title != f"Concentration ({department})"
+            )
+            and not (
+                rule.title.startswith("Business Breadth outside ")
+                and rule.title != f"Business Breadth outside {department}"
+            )
+        ],
+    )
 
 
 def _apply_variants(components, dual, override) -> list[Component]:

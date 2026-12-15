@@ -1,6 +1,6 @@
 """
-M&T's Wharton blocks, read from Path@Penn what-if audits for WU_BS_MANT and WU_BS_MAT_U (2024 to
-2026 catalogs, which agree). Path's public audits are of a plain Wharton student, so the scraped
+M&T's Wharton blocks, from a Path what-if for program WU_BS_MAT_U (Jerome Fisher, before a
+concentration is declared). Path's public audits are of a plain Wharton student, so the scraped
 Wharton tree carries the single-degree blocks. The M&T variant suppresses those and adds these.
 
 Each Path block becomes a group of the same title. Its rules live in the VARIANT block
@@ -21,20 +21,6 @@ SUPPRESSED = [
     {"block_value": "U-WBBR2"},
 ]
 
-BREADTH_DEPARTMENTS = [
-    "ACCT",
-    "BEPP",
-    "FNCE",
-    "HCMG",
-    "LGST",
-    "MGMT",
-    "MKTG",
-    "OIDD",
-    "REAL",
-    "STAT",
-    "WH",
-]
-
 SENIOR_DESIGN = [
     "BE-4950",
     "BE-4980",
@@ -49,16 +35,11 @@ SENIOR_DESIGN = [
     "MSE-4950",
 ]
 
-# The plain-Wharton rules Path reuses for M&T. Introductory Economics and Technology, Innovation,
-# and Analytics aren't in Path's M&T blocks, but the M&T curriculum page lists both
-# (https://fisher.wharton.upenn.edu/learn/dual-degree/); MGMT 2370 fulfills the latter.
+# The plain-Wharton rules Path reuses for M&T. Introductory Economics is not given its own
+# course code on the what-if; the audit names BEPP 1000.
 INTRODUCTORY_ECONOMICS = (
     "<Q: (OR: ('full_code', 'BEPP-1000'), ('full_code', 'ECON-0110'), "
     "(AND: ('department__code', 'ECON'), ('semester__lt', '2022B')))>"
-)
-TECHNOLOGY_INNOVATION = (
-    "<Q: (OR: ('attributes__code__in', ['WUTI']), ('full_code', 'OIDD-4770'), "
-    "('full_code', 'STAT-4770'), ('full_code', 'MGMT-2370'))>"
 )
 CRITICAL_WRITING = (
     "<Q: (AND: ('code__gte', '0000'), ('code__lte', '0991'), ('department__code', 'WRIT'), "
@@ -69,12 +50,81 @@ GLOBAL_ECONOMY = (
     "('full_code', 'HCMG-2040'))>"
 )
 
+# AP and placement credit (FREN 1000 and the same number in the other languages) carries WUHM,
+# not WUFL, so the attribute-only language rule files it under humanities and will not take a drop.
+AP_LANGUAGE = [
+    "ARAB-1000",
+    "CHIN-1000",
+    "FREN-1000",
+    "GRMN-1000",
+    "GREK-1000",
+    "HEBR-1000",
+    "HIND-1000",
+    "ITAL-1000",
+    "JPAN-1000",
+    "KORN-1000",
+    "LATN-1000",
+    "PRTG-1000",
+    "RUSS-1000",
+    "SPAN-1000",
+]
+_AP_LANGUAGE_Q = ", ".join(f"('full_code', '{code}')" for code in AP_LANGUAGE)
+FOREIGN_LANGUAGE = f"<Q: (OR: ('attributes__code__in', ['WUFL']), {_AP_LANGUAGE_Q})>"
+HUMANITIES = (
+    "<Q: (AND: ('attributes__code__in', ['WUHM', 'WUSS']), " f"(NOT (OR: {_AP_LANGUAGE_Q})))>"
+)
+
 MINOR = {"kind": "MINOR", "value": None}
 
+# Wharton major code -> the department its 4 CU concentration is taught in.
+# Path leaves this block empty until the student declares one (major WUNG on WU_BS_MAT_U).
+CONCENTRATION_DEPARTMENTS = {
+    "ACCT": "ACCT",
+    "BEPP": "BEPP",
+    "BEPT": "BEPP",
+    "BHEC": "BEPP",
+    "FNCE": "FNCE",
+    "FNCS": "FNCE",
+    "HCMG": "HCMG",
+    "HCMP": "HCMG",
+    "LGST": "LGST",
+    "MGMT": "MGMT",
+    "MKTG": "MKTG",
+    "OIDD": "OIDD",
+    "REAL": "REAL",
+    "SDSD": "STAT",
+    "STAT": "STAT",
+}
 
-def _q_departments(departments: list[str]) -> str:
-    parts = ", ".join(f"('department__code', '{code}')" for code in departments)
-    return f"<Q: (OR: {parts})>"
+# Breadth is 3 CU of upper-level courses in these departments, never the concentration's own.
+BREADTH_DEPARTMENTS = [
+    "ACCT",
+    "BEPP",
+    "FNCE",
+    "HCMG",
+    "LGST",
+    "MGMT",
+    "MKTG",
+    "OIDD",
+    "REAL",
+    "STAT",
+    "WH",
+]
+
+
+def concentration_department(major: str | None) -> str | None:
+    return CONCENTRATION_DEPARTMENTS.get((major or "").strip().upper())
+
+
+def _upper_level(department: str) -> str:
+    return f"<Q: (AND: ('department__code', '{department}'), ('code__gte', '2000'))>"
+
+
+def _breadth_outside(department: str) -> str:
+    others = ", ".join(
+        f"('department__code', '{code}')" for code in BREADTH_DEPARTMENTS if code != department
+    )
+    return f"<Q: (AND: (OR: {others}), ('code__gte', '2000'))>"
 
 
 def _blocks(code: str) -> list[dict]:
@@ -82,6 +132,7 @@ def _blocks(code: str) -> list[dict]:
     business = f"{code}:U-WBUS"
     liberal_arts = f"{code}:U-WLAS"
     breadth = f"{code}:U-WBBR2"
+    concentration = f"{code}:CONC"
     program = f"{code}:U-MT"
 
     def business_leaf(title, q, **kwargs):
@@ -93,7 +144,7 @@ def _blocks(code: str) -> list[dict]:
     # A student exempt from the language requirement has it waived, not a different tree.
     communication = [
         liberal_arts_leaf("Critical Writing Seminar", CRITICAL_WRITING, credits=1),
-        liberal_arts_leaf("Foreign Language Proficiency", q_attr("WUFL"), credits=1),
+        liberal_arts_leaf("Foreign Language Proficiency", FOREIGN_LANGUAGE, credits=1),
     ]
 
     return [
@@ -102,8 +153,14 @@ def _blocks(code: str) -> list[dict]:
             quantitative,
             [
                 leaf("Calculus I", q_course("MATH-1400"), quantitative, num=1),
+                # The what-if hides the second choice once the rule is complete. Both stay.
                 leaf("Calculus II", q_any(["MATH-1410", "MATH-1610"]), quantitative, num=1),
-                leaf("Probability", q_any(["ESE-3010", "STAT-4300"]), quantitative, num=1),
+                leaf(
+                    "Engineering Probability",
+                    q_any(["ESE-3010", "STAT-4300"]),
+                    quantitative,
+                    num=1,
+                ),
                 leaf(
                     "Statistical Inference", q_any(["STAT-4310", "ESE-4020"]), quantitative, num=1
                 ),
@@ -121,9 +178,10 @@ def _blocks(code: str) -> list[dict]:
                         business_leaf(
                             "Business Communication", q_any(["WH-2010", "WH-2011"]), credits=0.5
                         ),
+                        # The what-if hides WH 3010 (HideFromAdvice) and keeps MGMT 3010.
                         business_leaf(
                             "Teamwork and Interpersonal Influence",
-                            q_any(["MGMT-3010", "WH-3010"]),
+                            q_course("MGMT-3010"),
                             credits=0.5,
                         ),
                         business_leaf(
@@ -174,38 +232,67 @@ def _blocks(code: str) -> list[dict]:
                     ],
                 ),
                 business_leaf("Global Economy, Business and Society", GLOBAL_ECONOMY, credits=1),
-                # Shares with the M&T block, so MGMT 2370 also counts as Management of Technology.
-                leaf(
-                    "Technology, Innovation, and Analytics",
-                    TECHNOLOGY_INNOVATION,
-                    business,
-                    credits=1,
-                    share_targets=[MINOR, {"kind": "VARIANT", "value": program}],
-                ),
             ],
         ),
         group(
             "Liberal Arts and Sciences",
             liberal_arts,
             [
+                liberal_arts_leaf("Humanities/Social Science Requirements", HUMANITIES, credits=2),
+                # 2 CU of WUCN or WUCU, and at least one of them Non-US. Path shows this as one
+                # list plus that minimum.
                 liberal_arts_leaf(
-                    "Humanities/Social Science Requirements", q_attr("WUHM", "WUSS"), credits=2
+                    "Student must take at least one Non-U.S. Cross-Cultural Course",
+                    q_attr("WUCN"),
+                    credits=1,
                 ),
-                liberal_arts_leaf("Cross-Cultural Requirement", q_attr("WUCN", "WUCU"), credits=2),
+                liberal_arts_leaf("Cross-Cultural Requirement", q_attr("WUCN", "WUCU"), credits=1),
                 group("Communication Requirements", liberal_arts, communication),
             ],
         ),
+        # Until a concentration is declared, Path withholds both lists. composition keeps only
+        # the leaf for the Wharton degree's department, or these two placeholders.
         group(
             "Business Breadth",
             breadth,
             [
                 leaf(
-                    "Business Breadth (1 concentration)",
-                    _q_departments(BREADTH_DEPARTMENTS),
+                    "Business Breadth requirements are under development",
+                    "<Q: (AND: ('full_code', 'MANT-BREADTH'))>",
                     breadth,
-                    credits=2,
-                    share_targets=[{"kind": "VARIANT", "value": program}, MINOR],
-                )
+                    credits=3,
+                ),
+                *[
+                    leaf(
+                        f"Business Breadth outside {department}",
+                        _breadth_outside(department),
+                        breadth,
+                        credits=3,
+                        share_targets=[MINOR],
+                    )
+                    for department in sorted(set(CONCENTRATION_DEPARTMENTS.values()))
+                ],
+            ],
+        ),
+        group(
+            "Concentration",
+            concentration,
+            [
+                leaf(
+                    "Concentration Undeclared",
+                    "<Q: (AND: ('full_code', 'MANT-CONC'))>",
+                    concentration,
+                    credits=4,
+                ),
+                *[
+                    leaf(
+                        f"Concentration ({department})",
+                        _upper_level(department),
+                        concentration,
+                        credits=4,
+                    )
+                    for department in sorted(set(CONCENTRATION_DEPARTMENTS.values()))
+                ],
             ],
         ),
         group(
@@ -217,6 +304,7 @@ def _blocks(code: str) -> list[dict]:
                     q_any(["OIDD-2340", "OIDD-3990"]),
                     program,
                     num=1,
+                    credits=0.5,
                 ),
                 leaf("Management of Technology", q_course("MGMT-2370"), program, num=1),
             ],
@@ -229,7 +317,7 @@ VARIANTS = {
     "WH_MT": ("M&T", lambda: _blocks("WH_MT"), SUPPRESSED),
 }
 
-ATTRIBUTE_CODES = {"WUHM", "WUSS", "WUCN", "WUCU", "WUFL", "WUCP", "WUGE", "WUTI"}
+ATTRIBUTE_CODES = {"WUHM", "WUSS", "WUCN", "WUCU", "WUFL", "WUCP", "WUGE"}
 
 FULL_CODES = {
     "OIDD-2340",

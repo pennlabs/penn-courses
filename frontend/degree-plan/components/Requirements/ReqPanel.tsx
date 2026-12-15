@@ -243,7 +243,11 @@ const computeRuleTree = ({activeDegreePlanId, rule, rulesToFulfillments, rulesTo
     const progress = waived ? 1 : Math.min(1, rule.credits ? cus / rule.credits : 1, rule.num ? num / rule.num : 1);
     return { activeDegreePlanId, type: "LEAF", progress, waived, cus, num, rule, fulfillments: fulfillmentsForRule, unselectedFulfillments: unselectedFulfillmentsForRule }
   }
-  const children = rule.rules.map((child) => computeRuleTree({ activeDegreePlanId, rule: child, rulesToFulfillments, rulesToUnselectedFulfillments, degree, waivedRules }))
+  // Area-list overlays are constraints on courses already applied. They follow the courses
+  // they describe instead of sitting above the rest of the major.
+  const children = [...rule.rules]
+    .sort((a, b) => Number(a.title.startsWith("Area List")) - Number(b.title.startsWith("Area List")))
+    .map((child) => computeRuleTree({ activeDegreePlanId, rule: child, rulesToFulfillments, rulesToUnselectedFulfillments, degree, waivedRules }))
   // A "pick N" rule is only as far along as its N furthest children: extra ones don't count.
   const required = Math.min(children.length, rule.num || Infinity);
   const counted = children.map((child) => child.progress).sort((a, b) => b - a).slice(0, required);
@@ -303,7 +307,9 @@ const Degree = ({
       <Collapse open={showRules}>
         <ProgramKindContext.Provider value={program.kind}>
           <DegreeBody>
-            {program.rules.map((rule: any) => (
+            {[...program.rules]
+              .sort((a, b) => Number(a.title.startsWith("Area List")) - Number(b.title.startsWith("Area List")))
+              .map((rule: any) => (
               <RuleComponent
                 key={rule.id}
                 headerHeight={ruleOffset}

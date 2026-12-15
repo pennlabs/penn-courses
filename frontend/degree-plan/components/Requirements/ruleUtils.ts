@@ -2,17 +2,26 @@
 // the course being dragged, else false. Handles qjson types LEAF, AND, OR, and COURSE.
 export const parseQJson = (qJson: any, course: any) => {
   switch (qJson?.type) {
-    case "LEAF":
-      if (qJson?.key == "attributes__code__in") {
-        if (course.course.attribute_codes) {
-          return qJson.value.some((attribute: string) =>
-            course.course.attribute_codes.includes(attribute)
-          );
-        }
-        console.log("Error: LEAF key not handled: ", qJson?.key);
-        return false;
+    case "LEAF": {
+      const code = course.full_code || "";
+      const dept = code.match(/[a-zA-Z]+/g)?.[0];
+      const attributes = course.course?.attribute_codes || [];
+      switch (qJson.key) {
+        case "attributes__code__in":
+          return qJson.value.some((attribute: string) => attributes.includes(attribute));
+        case "department__code":
+          return dept === qJson.value;
+        case "full_code":
+          return code === qJson.value;
+        case "full_code__in":
+          return qJson.value.includes(code);
+        case "full_code__startswith":
+          return code.startsWith(qJson.value);
+        default:
+          console.log("Error: LEAF key not handled: ", qJson?.key);
+          return false;
       }
-      break;
+    }
     case "AND":
       const clauses = qJson.clauses;
       if (
