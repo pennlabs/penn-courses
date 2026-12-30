@@ -177,7 +177,9 @@ attribute_query_parser = Lark(
           | "~" atom -> negation
           | "(" or_expr ")"
 
-    attribute : WORD
+    attribute : ATTRIBUTE_CODE
+
+    ATTRIBUTE_CODE : /[A-Za-z0-9]+/
 
     %import common.WORD
     %import common.WS
