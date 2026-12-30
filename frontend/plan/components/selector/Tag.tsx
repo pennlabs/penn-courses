@@ -20,11 +20,12 @@ const TagContainer = styled.span<{ $isAdder: boolean }>`
     display: inline-flex;
     font-size: 0.75rem;
     height: 2em;
-    justify-content: center;
     line-height: 1.5;
     padding-left: 0.75em;
     padding-right: 0.75em;
     white-space: nowrap;
+    max-width: 100%;
+    box-sizing: border-box;
 
     &:hover {
         background: ${(props) => (props.$isAdder ? "#9FA4A6" : "")};
@@ -35,14 +36,25 @@ const TagContainer = styled.span<{ $isAdder: boolean }>`
     }
 `;
 
+const TagText = styled.span`
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+`;
+
 export default function Tag({
     children,
     onClick,
     isAdder = false,
 }: PropsWithChildren<TagProps>) {
     return (
-        <TagContainer $isAdder={isAdder} role="button" onClick={onClick}>
-            {children}
+        <TagContainer
+            $isAdder={isAdder}
+            role="button"
+            onClick={onClick}
+            title={typeof children === "string" ? children : undefined}
+        >
+            <TagText>{children}</TagText>
         </TagContainer>
     );
 }

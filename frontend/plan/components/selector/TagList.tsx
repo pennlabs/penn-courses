@@ -11,6 +11,7 @@ interface TagListProps {
 const HiddenTagListContainer = styled.span<{ $expanded: boolean }>`
     overflow: hidden;
     display: inline-block;
+    max-width: 100%;
     height: ${(props) => (props.$expanded ? "auto" : 0)};
     * {
         user-select: none;
